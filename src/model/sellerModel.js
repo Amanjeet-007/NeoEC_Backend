@@ -1,0 +1,78 @@
+import mongoose from "mongoose";
+
+const sellerSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+    },
+    shopName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    ownerName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    phone: {
+      type: String,
+      required: true,
+    },
+    whatsapp: {
+      type: String,
+      default: "",
+    },
+    address: {
+      type: String,
+      required: true,
+    },
+    // GeoJSON point, coordinates are [longitude, latitude]. Absent until the seller picks a spot.
+    location: {
+      type: { type: String, enum: ["Point"] },
+      coordinates: { type: [Number], default: undefined },
+    },
+    locationLabel: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 200,
+    },
+    category: {
+      type: String,
+      default: "General",
+    },
+    deliveryZones: {
+      type: String,
+      default: "All India",
+    },
+    deliveryAvailable: {
+      type: String,
+      enum: ["yes", "no"],
+      default: "yes",
+    },
+    status: {
+      type: String,
+      enum: ["pending", "approved", "rejected"],
+      default: "approved", // Auto-approved for frictionless demo/marketplace experience
+    },
+    totalRevenue: {
+      type: Number,
+      default: 0,
+    },
+    rating: {
+      type: Number,
+      default: 4.9,
+    },
+  },
+  { timestamps: true }
+);
+
+// Documents without a location are simply skipped by the 2dsphere index.
+sellerSchema.index({ location: "2dsphere" });
+
+export const Seller =mongoose.model("Seller", sellerSchema);
+export default Seller;

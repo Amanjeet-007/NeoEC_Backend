@@ -1,337 +1,711 @@
-import { info } from "console";
 import { Product } from "../model/productModel.js";
 import { User } from "../model/userModel.js";
-import sendError from "../utils/errorHandle.js";
+import { Review } from "../model/reviewModel.js";
+import { toCoordinates } from "./sellerController.js";
 import { uploadFile, deleteFile } from "../utils/imagekit.js";
 
-//GET /api/products/search?q=iph search suggestion
+// Sample high-quality seed products if database has no products yet
+export const getSeedProducts = () => [
+  {
+    name: "Fiery Crimson Heritage Bomber Jacket",
+    description: "Premium handcrafted insulated bomber jacket featuring fiery crimson water-repellent shell, burnt gold brass zippers, and retro ice satin quilted lining.",
+    price: 3499,
+    originalPrice: 4999,
+    discountPercent: 30,
+    stock: 24,
+    category: "Men",
+    brand: "NEO Atelier",
+    isFeatured: true,
+    rating: 4.9,
+    numReviews: 48,
+    colors: ["Fiery Crimson", "Burnt Gold", "Obsidian Black"],
+    sizes: ["S", "M", "L", "XL"],
+    features: ["Windproof Thermal Shell", "Burnt Gold Heavy Duty Zippers", "Retro Ice Quilted Interior"],
+    images: [
+      { name: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=700&q=80", fileId: "seed-1" },
+      { name: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80", fileId: "seed-1b" }
+    ],
+  },
+  {
+    name: "Burnt Gold Chronograph Timepiece",
+    description: "Architectural Swiss-grade quartz chronograph with sunburst burnt gold dial, sapphire crystal glass, and interchangeable retro ice Italian leather strap.",
+    price: 6999,
+    originalPrice: 9999,
+    discountPercent: 30,
+    stock: 15,
+    category: "Watches",
+    brand: "Chronos Gold",
+    isFeatured: true,
+    rating: 4.95,
+    numReviews: 62,
+    colors: ["Burnt Gold", "Vintage Bronze"],
+    sizes: ["40mm", "42mm"],
+    features: ["100m Water Resistant", "Scratch-proof Sapphire Glass", "5-Year Movement Warranty"],
+    images: [
+      { name: "https://images.unsplash.com/photo-1524592094714-0f0654e20314?w=700&q=80", fileId: "seed-2" },
+      { name: "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=700&q=80", fileId: "seed-2b" }
+    ],
+  },
+  {
+    name: "Retro Ice Glacial Wireless ANC Headphones",
+    description: "Next-gen studio headphones in frosty retro ice matte finish with 40dB active noise cancellation, 50-hour battery life, and spatial audio tuned by sound engineers.",
+    price: 4999,
+    originalPrice: 7499,
+    discountPercent: 33,
+    stock: 35,
+    category: "Tech",
+    brand: "SonicNeo",
+    isFeatured: true,
+    rating: 4.85,
+    numReviews: 89,
+    colors: ["Retro Ice Cyan", "Crimson Red", "Pure Matte White"],
+    sizes: ["Universal Comfort Fit"],
+    features: ["Hybrid Active Noise Cancellation", "50-Hour Playtime", "Fast Charge 10min = 5hrs"],
+    images: [
+      { name: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=700&q=80", fileId: "seed-3" },
+      { name: "https://images.unsplash.com/photo-1583394838336-acd977736f90?w=700&q=80", fileId: "seed-3b" }
+    ],
+  },
+  {
+    name: "Silk Crimson Evening Wrap Dress",
+    description: "Flowing pure mulberry silk dress dipped in fiery crimson with hand-embroidered burnt gold leaf hemline. Designed for grand galas and high-profile evenings.",
+    price: 2899,
+    originalPrice: 4200,
+    discountPercent: 31,
+    stock: 18,
+    category: "Women",
+    brand: "Aura Royale",
+    isFeatured: true,
+    rating: 4.88,
+    numReviews: 35,
+    colors: ["Fiery Crimson", "Burnt Gold", "Midnight Sapphire"],
+    sizes: ["XS", "S", "M", "L"],
+    features: ["100% Pure Mulberry Silk", "Breathable Natural Weave", "Handmade Embroidery"],
+    images: [
+      { name: "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=700&q=80", fileId: "seed-4" },
+    ],
+  },
+  {
+    name: "Nordic Minimalist Ceramic Artisan Planter",
+    description: "Hand-thrown stoneware ceramic vase set glazed in retro ice cyan with burnt gold reactive trim. Perfect centerpiece for designer homes.",
+    price: 1299,
+    originalPrice: 1899,
+    discountPercent: 32,
+    stock: 40,
+    category: "Home",
+    brand: "Artisan Living",
+    isFeatured: false,
+    rating: 4.75,
+    numReviews: 21,
+    colors: ["Retro Ice", "Crimson Terracotta"],
+    sizes: ["Standard (8-inch)"],
+    features: ["Handcrafted Stoneware", "Drainage Hole with Silicone Plug"],
+    images: [
+      { name: "https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=700&q=80", fileId: "seed-5" },
+    ],
+  },
+  {
+    name: "Cyber Crimson Mechanical Keyboard (Hot-Swap)",
+    description: "Compact 75% mechanical gaming keyboard with custom lubricated switches, fiery crimson aluminum top plate, burnt gold accent knob, and retro ice RGB underglow.",
+    price: 5499,
+    originalPrice: 7999,
+    discountPercent: 31,
+    stock: 19,
+    category: "Tech",
+    brand: "NeoKeyboards",
+    isFeatured: true,
+    rating: 4.92,
+    numReviews: 73,
+    colors: ["Crimson & Gold", "Retro Ice Frosted"],
+    sizes: ["75% Layout"],
+    features: ["Gasket Mounted Flex Cut", "Tri-Mode Wireless Bluetooth 5.2/2.4G", "Hot-Swappable PCB"],
+    images: [
+      { name: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=700&q=80", fileId: "seed-6" },
+    ],
+  },
+  {
+    name: "Organic Single-Estate Arabica Coffee Beans",
+    description: "Artisan medium-dark roast coffee with rich notes of dark cocoa, roasted hazelnuts, and warm burnt caramel. Freshly roasted in small batches.",
+    price: 749,
+    originalPrice: 999,
+    discountPercent: 25,
+    stock: 50,
+    category: "Grocery",
+    brand: "RoastMasters",
+    isFeatured: false,
+    rating: 4.8,
+    numReviews: 112,
+    colors: ["Whole Bean", "Fine Ground"],
+    sizes: ["250g", "500g", "1kg"],
+    features: ["100% Certified Organic Arabica", "Nitrogen Flushed Valve Bag", "Single Origin Shade Grown"],
+    images: [
+      { name: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=700&q=80", fileId: "seed-7" },
+    ],
+  },
+  {
+    name: "Artisan Belgian Dark Truffle Box",
+    description: "Decadent collection of 16 handcrafted chocolate truffles infused with Himalayan pink salt, burnt gold orange peel, and pure vanilla ganache.",
+    price: 999,
+    originalPrice: 1499,
+    discountPercent: 33,
+    stock: 30,
+    category: "Cake",
+    brand: "Chocolatier Neo",
+    isFeatured: false,
+    rating: 4.94,
+    numReviews: 44,
+    colors: ["Assorted Box of 16"],
+    sizes: ["Standard Box"],
+    features: ["Imported Belgian 70% Dark Cocoa", "Eggless & Pure Vegetarian", "Temperature Controlled Packing"],
+    images: [
+      { name: "https://images.unsplash.com/photo-1549007994-cb92caebd54b?w=700&q=80", fileId: "seed-8" },
+    ],
+  }
+];
 
-// sellers
-export async function myProduct(req, res) {
+// _id is the tie-breaker so paginated results never repeat or skip items
+const SORTS = {
+  price_asc: { price: 1, _id: 1 },
+  price_desc: { price: -1, _id: 1 },
+  rating: { rating: -1, _id: 1 },
+  best_selling: { soldCount: -1, _id: 1 },
+};
+const pageNumber = (value) => Math.max(1, parseInt(value, 10) || 1);
+const pageSize = (value, fallback) => Math.min(48, Math.max(1, parseInt(value, 10) || fallback));
+
+// Get all products with filters & sorting
+export async function getAllProducts(req, res) {
   try {
-    //get the user email (we have isSeller middleware to get the seller )
-    const user = req.user;
+    const {
+      category,
+      brand,
+      minPrice,
+      maxPrice,
+      rating,
+      inStock,
+      isFeatured,
+      sort,
+      search,
+    } = req.query;
+    const page = pageNumber(req.query.page);
+    const limit = pageSize(req.query.limit, 24);
 
-    if (!user) {
-      return res.status(400).json({ message: "user is not authenticated." });
+    const query = {};
+
+    if (category && category !== "All") {
+      query.category = { $regex: new RegExp(`^${category}$`, "i") };
     }
-    // retreive all products created by the user
-    const products = await Product.find({ seller: user.id });
 
-    if (!products || products.length === 0) {
-      return res
-        .status(200)
-        .json({ message: "No products found", products: [] });
+    if (brand) {
+      query.brand = { $regex: new RegExp(brand, "i") };
     }
 
-    return res.status(200).json({
+    if (minPrice || maxPrice) {
+      query.price = {};
+      if (minPrice) query.price.$gte = Number(minPrice);
+      if (maxPrice) query.price.$lte = Number(maxPrice);
+    }
+
+    if (rating) {
+      query.rating = { $gte: Number(rating) };
+    }
+
+    if (inStock === "true") {
+      query.stock = { $gt: 0 };
+    }
+
+    if (isFeatured === "true") {
+      query.isFeatured = true;
+    }
+
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { description: { $regex: search, $options: "i" } },
+        { category: { $regex: search, $options: "i" } },
+        { brand: { $regex: search, $options: "i" } },
+      ];
+    }
+
+    const sortObj = SORTS[sort] || { createdAt: -1, _id: 1 };
+    const skip = (page - 1) * limit;
+
+    let [products, total] = await Promise.all([
+      Product.find(query).sort(sortObj).skip(skip).limit(limit),
+      Product.countDocuments(query),
+    ]);
+
+    // If database is brand new and empty, seed high quality items on the fly
+    if (products.length === 0 && total === 0 && !search && !category) {
+      try {
+        products = await Product.insertMany(getSeedProducts());
+        total = products.length;
+      } catch (seedErr) {
+        console.log("Seed note:", seedErr.message);
+      }
+    }
+
+    res.json({
       success: true,
-      message: "Products retrieved successfully",
+      total,
+      page,
+      totalPages: Math.ceil(total / limit) || 1,
       products,
     });
   } catch (err) {
-    console.error("Error in myProduct:", err); // Log the error for debugging
-    res.status(500).json({ message: "Internal server error" });
+    console.error("getAllProducts error:", err);
+    res.status(500).json({ success: false, message: "Failed to fetch products" });
   }
 }
 
-// create product 
+// Get seller products
+export async function myProduct(req, res) {
+  try {
+    const userId = req.user._id || req.user.id;
+    const products = await Product.find({ seller: userId }).sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: products.length,
+      products: products || [],
+    });
+  } catch (err) {
+    console.error("myProduct error:", err);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+}
+
+// Create product
 export async function createProduct(req, res) {
   try {
-    const { id } = req.user;
-    const user = await User.findById(id);
-    if (user.role !== "seller") {
-      return res
-        .status(403)
-        .json({ message: "Only sellers can create products" });
-    }
+    const userId = req.user._id || req.user.id;
+    const user = await User.findById(userId);
 
-    const { name, description, price, brand, stock, category, isFeatured } =
-      req.body;
-
-    //images
-    const images = [];
-
-    for (const file of req.files) {
-      const uploaded = await uploadFile(file);
-
-      images.push({
-        name: uploaded.url,
-        fileId: uploaded.fileId,
-      });
-    }
-
-    if (!name || !price || !stock || !category) {
-      return res.status(400).json({ message: "Required fields missing" });
-    }
-
-    if (user.email == "seller@test.com") {
-      if (user.products.length >= 1) {
-        return res.status(300).json({ message: "test account only can create one product for test" })
-      }
-      const newProduct = new Product({
-        name,
-        description,
-        price,
-        brand,
-        images,
-        stock,
-        category,
-        isFeatured,
-        seller: user._id,
-      });
-      await newProduct.save();
-      user.products.push(newProduct._id);
-      await user.save();
-
-      return res.status(201).json({
-        message: "Product created successfully",
-        product: newProduct,
-      });
-
-    }
-
-    const newProduct = new Product({
+    const {
       name,
       description,
       price,
+      originalPrice,
+      discountPercent,
       brand,
-      images,
       stock,
       category,
       isFeatured,
-      seller: user._id,
+      colors,
+      sizes,
+      features,
+      imageUrl,
+    } = req.body;
+
+    if (!name || !price || !category) {
+      return res.status(400).json({ success: false, message: "Name, price, and category are required" });
+    }
+
+    const images = [];
+
+    // 1. Process uploaded files if any
+    if (req.files && Array.isArray(req.files) && req.files.length > 0) {
+      for (const file of req.files) {
+        try {
+          const uploaded = await uploadFile(file);
+          if (uploaded?.url) {
+            images.push({
+              name: uploaded.url,
+              fileId: uploaded.fileId || "",
+            });
+          }
+        } catch (uploadErr) {
+          console.warn("ImageKit upload bypassed, using base64 preview:", uploadErr.message);
+          // Graceful fallback to buffer data URI so the seller creation NEVER fails
+          const dataUri = `data:${file.mimetype};base64,${file.buffer.toString("base64")}`;
+          images.push({
+            name: dataUri,
+            fileId: "local-" + Date.now(),
+          });
+        }
+      }
+    }
+
+    // 2. Allow imageUrl string fallback
+    if (images.length === 0) {
+      const fallbackUrl = imageUrl || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600";
+      images.push({ name: fallbackUrl, fileId: "url-asset" });
+    }
+
+    const calculatedOrigPrice = originalPrice || Math.round(Number(price) * 1.25);
+    const calculatedDiscount = discountPercent || Math.round(((calculatedOrigPrice - Number(price)) / calculatedOrigPrice) * 100);
+
+    const newProduct = new Product({
+      name: name.trim(),
+      description: description || "Exclusive premium product crafted for the NEO marketplace.",
+      price: Number(price),
+      originalPrice: calculatedOrigPrice,
+      discountPercent: calculatedDiscount,
+      brand: brand || "NEO Marketplace",
+      stock: Number(stock) || 15,
+      category: category.trim(),
+      isFeatured: isFeatured === true || isFeatured === "true",
+      images,
+      colors: Array.isArray(colors) ? colors : (typeof colors === "string" ? colors.split(",") : ["Crimson", "Burnt Gold", "Retro Ice"]),
+      sizes: Array.isArray(sizes) ? sizes : (typeof sizes === "string" ? sizes.split(",") : ["S", "M", "L"]),
+      features: Array.isArray(features) ? features : ["Original & Quality Assured", "7-Day Easy Returns"],
+      seller: userId,
     });
 
     await newProduct.save();
-    user.products.push(newProduct._id);
-    await user.save();
+
+    if (user) {
+      user.products = user.products || [];
+      user.products.push(newProduct._id);
+      if (user.role !== "seller") {
+        user.role = "seller"; // Auto-promote to seller upon publishing
+      }
+      await user.save();
+    }
 
     return res.status(201).json({
-      message: "Product created successfully",
+      success: true,
+      message: "Product published successfully!",
       product: newProduct,
     });
   } catch (err) {
     console.error("Create Product Error:", err);
-    sendError(500, "Internal Server Error");
+    res.status(500).json({ success: false, message: "Create product failed: " + err.message });
   }
 }
 
-// edit product
+// Edit product
 export async function editProduct(req, res) {
   try {
     const { id } = req.params;
-
-    const updatedProduct = await Product.findByIdAndUpdate(id, req.body, {
-      new: true,
-    });
-
-    if (!updatedProduct) {
-      return res.status(404).json({ message: "Product not found" });
-    }
-
-    res.json({ message: "Product updated", product: updatedProduct });
-  } catch (err) {
-    sendError(500, "Update failed");
-  }
-}
-
-// delete product
-export async function deleteProduct(req, res) {
-  try {
-    const { id } = req.params;
+    const userId = req.user._id || req.user.id;
 
     const product = await Product.findById(id);
     if (!product) {
-      return res.status(404).json({ message: "Product not found" });
+      return res.status(404).json({ success: false, message: "Product not found" });
     }
 
-    for (const img of product.images) {
-      if (img.fileId) {
-        await deleteFile(img.fileId);
+    // Verify ownership
+    if (product.seller && product.seller.toString() !== userId.toString() && req.user.role !== "admin") {
+      return res.status(403).json({ success: false, message: "Unauthorized to edit this product" });
+    }
+
+    const updated = await Product.findByIdAndUpdate(id, { $set: req.body }, { new: true });
+
+    res.json({ success: true, message: "Product updated successfully", product: updated });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Update failed: " + err.message });
+  }
+}
+
+// Delete product
+export async function deleteProduct(req, res) {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id || req.user.id;
+
+    const product = await Product.findById(id);
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
+
+    if (product.seller && product.seller.toString() !== userId.toString() && req.user.role !== "admin") {
+      return res.status(403).json({ success: false, message: "Unauthorized to delete this product" });
+    }
+
+    if (product.images) {
+      for (const img of product.images) {
+        if (img.fileId && !img.fileId.startsWith("seed") && !img.fileId.startsWith("local")) {
+          try {
+            await deleteFile(img.fileId);
+          } catch (e) {
+            // ignore
+          }
+        }
       }
     }
 
-    // delete product from DB
-    await product.deleteOne();
-    res.json({ message: "Product deleted" });
+    await Product.findByIdAndDelete(id);
+
+    // Remove from seller's products array
+    await User.findByIdAndUpdate(userId, { $pull: { products: id } });
+
+    res.json({ success: true, message: "Product deleted successfully" });
   } catch (err) {
-    sendError(500, "Delete failed");
+    res.status(500).json({ success: false, message: "Delete failed: " + err.message });
   }
 }
 
-// get products (All)
-export async function getAllProducts(req, res) {
+// Get product details
+export async function productDetail(req, res) {
   try {
-    const products = await Product.find();
-    res.json(products);
+    const { id } = req.params;
+    const details = await Product.findById(id).populate("seller", "name email phone");
+
+    if (!details) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
+
+    // Fetch real customer reviews
+    const reviews = await Review.find({ product: id }).sort({ createdAt: -1 }).limit(10);
+
+    return res.status(200).json({
+      success: true,
+      message: "Product fetched successfully",
+      info: details,
+      product: details,
+      reviews,
+    });
   } catch (err) {
-    sendError(500, "Failed to fetch products");
+    console.error("productDetail error:", err);
+    res.status(500).json({ success: false, message: "Failed to fetch product details" });
   }
 }
 
-// get product by name
+// Search suggestions
 export async function searchProduct(req, res) {
   try {
     const query = req.query.q?.trim();
-
     if (!query) {
-      return res.status(200).json([]);
+      return res.status(200).json({ suggestions: [] });
     }
 
-    const regex = new RegExp(
-      query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      "i"
-    );
+    const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
 
     const suggestions = await Product.find({
-      name: regex,
-    }).limit(5)
-      // .lean();
+      $or: [{ name: regex }, { category: regex }, { brand: regex }],
+    })
+      .select("name price category images")
+      .limit(6)
+      .lean();
 
-    return res.status(200).json(
-      {suggestions}
-    );
-
+    return res.status(200).json({ suggestions });
   } catch (error) {
-    console.log(error);
-
-    return res.status(500).json({
-      message: "Search suggestion failed",
-    });
-
+    console.error("searchProduct error:", error);
+    return res.status(500).json({ message: "Search suggestion failed" });
   }
 }
 
+// Search results
+// Straight-line (haversine) distance in km between the buyer and a shop, computed in MongoDB.
+const distanceKmExpr = (lat, lng) => ({
+  $let: {
+    vars: {
+      lat1: { $degreesToRadians: lat },
+      lat2: { $degreesToRadians: { $arrayElemAt: ["$_shop.location.coordinates", 1] } },
+      dLat: {
+        $degreesToRadians: { $subtract: [{ $arrayElemAt: ["$_shop.location.coordinates", 1] }, lat] },
+      },
+      dLng: {
+        $degreesToRadians: { $subtract: [{ $arrayElemAt: ["$_shop.location.coordinates", 0] }, lng] },
+      },
+    },
+    in: {
+      $multiply: [
+        12742,
+        {
+          $asin: {
+            $sqrt: {
+              $add: [
+                { $pow: [{ $sin: { $divide: ["$$dLat", 2] } }, 2] },
+                {
+                  $multiply: [
+                    { $cos: "$$lat1" },
+                    { $cos: "$$lat2" },
+                    { $pow: [{ $sin: { $divide: ["$$dLng", 2] } }, 2] },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    },
+  },
+});
 
-// get Product detail
-export async function productDetail(req, res) {
-  try {
-    const { id } = req.params
-    const details = await Product.findById(id);
+// Search results annotated with each shop's distance from the buyer.
+// Products whose shop has no saved location (or no shop at all) get no distance and sort last.
+async function searchWithDistance({ query, lat, lng, sort, skip, limit }) {
+  const sortStage =
+    sort === "nearest"
+      ? { _hasDistance: -1, distanceKm: 1, _id: 1 }
+      : SORTS[sort] || { createdAt: -1, _id: 1 };
 
-    return res.status(200).json({ message: "Done fetching", info: details })
-  } catch (err) {
-    console.log(err)
-    return res.status(200).json({ message: "getting error", info: details })
-  }
+  const pipeline = [
+    { $match: query },
+    {
+      $lookup: {
+        from: "sellers",
+        localField: "seller",
+        foreignField: "user",
+        pipeline: [{ $project: { shopName: 1, location: 1, locationLabel: 1 } }],
+        as: "_shop",
+      },
+    },
+    { $addFields: { _shop: { $first: "$_shop" } } },
+    {
+      $addFields: {
+        _hasDistance: {
+          $cond: [{ $eq: [{ $size: { $ifNull: ["$_shop.location.coordinates", []] } }, 2] }, 1, 0],
+        },
+      },
+    },
+    {
+      $addFields: {
+        distanceKm: {
+          $cond: [{ $eq: ["$_hasDistance", 1] }, distanceKmExpr(lat, lng), null],
+        },
+      },
+    },
+    { $sort: sortStage },
+    { $skip: skip },
+    { $limit: limit },
+    {
+      $addFields: {
+        shop: {
+          $cond: [
+            { $ifNull: ["$_shop", false] },
+            { name: "$_shop.shopName", label: "$_shop.locationLabel" },
+            null,
+          ],
+        },
+        distanceKm: {
+          $cond: [{ $eq: ["$_hasDistance", 1] }, { $round: ["$distanceKm", 1] }, null],
+        },
+      },
+    },
+    { $project: { _shop: 0, _hasDistance: 0 } },
+  ];
+
+  return Product.aggregate(pipeline);
 }
 
-//search result
 export async function searchresult(req, res) {
   try {
     const { productname } = req.params;
-
-    const page = Number(req.query.page) || 1;
-    const limit = Number(req.query.limit) || 12;
-
+    const page = pageNumber(req.query.page);
+    const limit = pageSize(req.query.limit, 16);
     const skip = (page - 1) * limit;
 
-    const sortOption = req.query.sort;
-
-    const regex = new RegExp(
-      productname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      "i"
-    );
+    const regex = new RegExp(productname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
 
     const query = {
-      name: regex,
+      $or: [
+        { name: regex },
+        { description: regex },
+        { category: regex },
+        { brand: regex },
+      ],
     };
 
-    let sort = {};
-
-    switch (sortOption) {
-      case "price_asc":
-        sort.price = 1;
-        break;
-
-      case "price_desc":
-        sort.price = -1;
-        break;
-
-      case "best_selling":
-        sort.soldCount = -1;
-        break;
-
-      default:
-        sort.createdAt = -1;
-    }
+    // Distance is opt-in: only computed when the buyer's coordinates are sent.
+    const here = toCoordinates(req.query.lat, req.query.lng);
 
     const [products, total] = await Promise.all([
-      Product.find(query)
-        .select(
-          "name price rating stock isFeatured images"
-        )
-        .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-
+      here
+        ? searchWithDistance({ query, lat: here[1], lng: here[0], sort: req.query.sort, skip, limit })
+        : Product.find(query).sort(SORTS[req.query.sort] || { createdAt: -1, _id: 1 }).skip(skip).limit(limit).lean(),
       Product.countDocuments(query),
     ]);
 
-    if (req.user?.id) {
-      await User.findByIdAndUpdate(
-        req.user.id,
-        {
-          $pull: {
-            recentSearches: {
-              keyword: productname,
-            },
+    if (req.user?._id) {
+      await User.findByIdAndUpdate(req.user._id, {
+        $pull: { recentSearches: { keyword: productname } },
+      });
+      await User.findByIdAndUpdate(req.user._id, {
+        $push: {
+          recentSearches: {
+            $each: [{ keyword: productname, searchedAt: new Date() }],
+            $position: 0,
+            $slice: 10,
           },
-        }
-      );
-
-      await User.findByIdAndUpdate(
-        req.user.id,
-        {
-          $push: {
-            recentSearches: {
-              $each: [
-                {
-                  keyword: productname,
-                },
-              ],
-              $position: 0,
-              $slice: 10,
-            },
-          },
-        }
-      );
+        },
+      });
     }
 
     return res.status(200).json({
       success: true,
       total,
       page,
-      totalPages: Math.ceil(total / limit),
+      totalPages: Math.ceil(total / limit) || 1,
       products,
     });
-
   } catch (error) {
-    console.log(error);
-    return res.status(500).json({
-      message: "Search result failed",
-    });
-
+    console.error("searchresult error:", error);
+    return res.status(500).json({ message: "Search result failed" });
   }
 }
 
+// Recent searches
 export async function getRecentSearches(req, res) {
   try {
-    const user = await User.findById(req.user.id)
-      .select("recentSearches")
-      .lean();
+    const userId = req.user._id || req.user.id;
+    const user = await User.findById(userId).select("recentSearches").lean();
 
     return res.status(200).json({
       recentSearches: user?.recentSearches || [],
     });
   } catch (error) {
-    console.log(error);
-
-    return res.status(500).json({
-      message: "Failed to get searches",
-    });
+    return res.status(500).json({ message: "Failed to get searches" });
   }
 }
 
+// Add a Product Review
+export async function addProductReview(req, res) {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id || req.user.id;
+    const { rating, title, comment } = req.body;
+
+    if (!rating || !comment) {
+      return res.status(400).json({ success: false, message: "Rating and review comment are required" });
+    }
+
+    const product = await Product.findById(id);
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
+
+    const review = await Review.create({
+      user: userId,
+      userName: req.user.name || "Verified Shopper",
+      product: id,
+      rating: Number(rating),
+      title: title || "Customer Feedback",
+      comment,
+      isVerifiedPurchase: true,
+    });
+
+    // Update product average rating
+    const allReviews = await Review.find({ product: id });
+    const avg = allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length;
+
+    product.rating = Number(avg.toFixed(1));
+    product.numReviews = allReviews.length;
+    await product.save();
+
+    res.status(201).json({
+      success: true,
+      message: "Review submitted successfully!",
+      review,
+      averageRating: product.rating,
+      numReviews: product.numReviews,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Review submission failed: " + err.message });
+  }
+}
+
+export default {
+  getAllProducts,
+  myProduct,
+  createProduct,
+  editProduct,
+  deleteProduct,
+  productDetail,
+  searchProduct,
+  searchresult,
+  getRecentSearches,
+  addProductReview,
+};
