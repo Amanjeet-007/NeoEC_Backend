@@ -1,25 +1,23 @@
 import express from "express";
-import { 
-  // createOrder,
+import {
+  placeOrder,
   getMyOrders,
-  // getSingleOrder,
-  // cancelOrder
+  getSingleOrder,
+  updateOrderStatus,
+  cancelOrder,
+  simulateNextStep,
+  getOrderTracking,
 } from "../controller/orderController.js";
-
 import { varify } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// Create a new order
-// router.post("/", varify, createOrder);
-
-// Get all my orders
+router.post("/", varify, placeOrder);
 router.get("/", varify, getMyOrders);
-
-// Get single order by id
-// router.get("/:id", varify, getSingleOrder);
-
-// Cancel an order
-// router.put("/:id/cancel", varify, cancelOrder);
+router.get("/:id/tracking", varify, getOrderTracking);
+router.get("/:id", varify, getSingleOrder);
+router.put("/:id/cancel", varify, cancelOrder);
+router.put("/:id/status", varify, updateOrderStatus);
+router.post("/:id/simulate", varify, simulateNextStep);
 
 export default router;
