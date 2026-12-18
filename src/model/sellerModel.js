@@ -49,7 +49,12 @@ const sellerSchema = new mongoose.Schema(
       fileId: { type: String, default: "" },
     },
     storeEnabled: { type: Boolean, default: true },
-    showWhatsapp: { type: Boolean, default: true },
+    // Off unless the seller turns it on: the WhatsApp button is never shown by default.
+    showWhatsapp: { type: Boolean, default: false },
+    // Paid plan: lets the seller receive new orders on WhatsApp (Meta WhatsApp Cloud API).
+    plan: { type: String, enum: ["free", "pro"], default: "free" },
+    planExpiresAt: { type: Date },
+    whatsappOrders: { type: Boolean, default: false },
     category: {
       type: String,
       default: "General",

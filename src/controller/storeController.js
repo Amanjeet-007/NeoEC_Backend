@@ -2,6 +2,8 @@ import { Seller } from "../model/sellerModel.js";
 import { Product } from "../model/productModel.js";
 import { uploadFile, deleteFile } from "../utils/imagekit.js";
 import { slugProblem, uniqueSlug, whatsappDigits } from "../utils/storeSlug.js";
+import { isProActive } from "../utils/orderNotify.js";
+import { whatsappConfigured } from "../utils/whatsapp.js";
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const pageNumber = (v) => Math.max(1, parseInt(v, 10) || 1);
@@ -24,7 +26,13 @@ const ownerPayload = (seller) => ({
   tagline: seller.tagline || "",
   logo: seller.logo?.url || "",
   storeEnabled: seller.storeEnabled !== false,
-  showWhatsapp: seller.showWhatsapp !== false,
+  showWhatsapp: seller.showWhatsapp === true,
+  plan: {
+    active: Boolean(isProActive(seller)),
+    expiresAt: isProActive(seller) ? seller.planExpiresAt : null,
+  },
+  whatsappOrders: seller.whatsappOrders === true && Boolean(isProActive(seller)),
+  whatsappOrdersAvailable: whatsappConfigured(),
   whatsapp: seller.whatsapp || seller.phone || "",
   whatsappValid: Boolean(whatsappDigits(seller.whatsapp || seller.phone)),
 });
@@ -51,7 +59,7 @@ export const updateMyStore = async (req, res) => {
     const seller = await findOwnSeller(req);
     if (!seller) return res.status(404).json({ success: false, message: "Seller profile not found" });
 
-    const { slug, tagline, storeEnabled, showWhatsapp } = req.body || {};
+    const { slug, tagline, storeEnabled, showWhatsapp, whatsappOrders } = req.body || {};
 
     if (slug !== undefined && slug !== seller.slug) {
       const clean = String(slug).trim().toLowerCase();
@@ -70,6 +78,15 @@ export const updateMyStore = async (req, res) => {
     }
     if (storeEnabled !== undefined) seller.storeEnabled = Boolean(storeEnabled);
     if (showWhatsapp !== undefined) seller.showWhatsapp = Boolean(showWhatsapp);
+    if (whatsappOrders !== undefined) {
+      if (whatsappOrders && !isProActive(seller)) {
+        return res.status(403).json({ success: false, message: "Receiving orders on WhatsApp is part of the paid plan." });
+      }
+      if (whatsappOrders && !whatsappDigits(seller.whatsapp || seller.phone)) {
+        return res.status(400).json({ success: false, message: "Add a valid WhatsApp number to your seller profile first." });
+      }
+      seller.whatsappOrders = Boolean(whatsappOrders);
+    }
 
     try {
       await seller.save();
@@ -146,7 +163,7 @@ export const getPublicStore = async (req, res) => {
         logo: seller.logo?.url || "",
         category: seller.category || "",
         deliveryZones: seller.deliveryZones || "",
-        whatsapp: seller.showWhatsapp !== false ? whatsappDigits(seller.whatsapp || seller.phone) : null,
+        whatsapp: seller.showWhatsapp === true ? whatsappDigits(seller.whatsapp || seller.phone) : null,
         productCount,
       },
     });

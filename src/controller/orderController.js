@@ -3,6 +3,7 @@ import { User } from "../model/userModel.js";
 import { Product } from "../model/productModel.js";
 import { Seller } from "../model/sellerModel.js";
 import { toCoordinates } from "./sellerController.js";
+import { notifySellersOfOrder } from "../utils/orderNotify.js";
 
 // Place a new Order
 export const placeOrder = async (req, res) => {
@@ -123,6 +124,9 @@ export const placeOrder = async (req, res) => {
     user.cart = [];
     user.orders.push(order._id);
     await user.save();
+
+    // Paid sellers can get a WhatsApp alert. Fire and forget: it must never delay or fail the order.
+    notifySellersOfOrder(order).catch(() => {});
 
     res.status(201).json({
       success: true,
