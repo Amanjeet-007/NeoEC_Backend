@@ -10,6 +10,7 @@ import cartRoutes from "./src/routes/cartRoute.js";
 import wishlistRoutes from "./src/routes/wishlistRoute.js";
 import orderRoutes from "./src/routes/orderRoute.js";
 import sellerRoutes from "./src/routes/sellerRoute.js";
+import storeRoutes from "./src/routes/storeRoute.js";
 import couponRoutes from "./src/routes/couponRoute.js";
 import adminRoute from "./src/routes/adminRoute.js";
 import { errorHandler } from "./src/middleware/errorMiddleware.js";
@@ -89,6 +90,7 @@ app.use("/api/cart", cartRoutes); // Shopping cart
 app.use("/api/wishlist", wishlistRoutes); // User wishlist
 app.use("/api/user/order", orderRoutes); // Orders (legacy path)
 app.use("/api/orders", orderRoutes); // Orders (standard path)
+app.use("/api/store", storeRoutes); // Public seller storefronts
 app.use("/api/seller", sellerRoutes); // Seller registration, analytics, orders
 app.use("/api/coupons", couponRoutes); // Free coupon validator
 app.use("/api/admin", adminRoute); // Admin dashboard & stats

@@ -2,6 +2,7 @@ import { Seller } from "../model/sellerModel.js";
 import { User } from "../model/userModel.js";
 import { Product } from "../model/productModel.js";
 import { Order } from "../model/orderModel.js";
+import { uniqueSlug } from "../utils/storeSlug.js";
 
 // Validates a lat/lng pair and returns GeoJSON coordinates ([lng, lat]), or null if invalid.
 export const toCoordinates = (lat, lng) => {
@@ -135,6 +136,12 @@ export const registerSeller = async (req, res) => {
           locationLabel: typeof locationLabel === "string" ? locationLabel.trim().slice(0, 200) : "",
         }),
       });
+    }
+
+    // Every seller gets a public store link right away
+    if (!seller.slug) {
+      seller.slug = await uniqueSlug(Seller, seller.shopName);
+      await seller.save();
     }
 
     // Upgrade user role to seller

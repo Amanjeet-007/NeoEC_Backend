@@ -41,6 +41,15 @@ const sellerSchema = new mongoose.Schema(
       trim: true,
       maxlength: 200,
     },
+    // Public storefront: https://<site>/s/<slug>
+    slug: { type: String, lowercase: true, trim: true, unique: true, sparse: true },
+    tagline: { type: String, default: "", trim: true, maxlength: 120 },
+    logo: {
+      url: { type: String, default: "" },
+      fileId: { type: String, default: "" },
+    },
+    storeEnabled: { type: Boolean, default: true },
+    showWhatsapp: { type: Boolean, default: true },
     category: {
       type: String,
       default: "General",

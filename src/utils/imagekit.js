@@ -16,14 +16,14 @@ const client = new ImageKit({
   webhookSecret: process.env.IK_WEBHOOK_SECRET,
 });
 
-export const uploadFile = async (file) => {
+export const uploadFile = async (file, folder = "/products") => {
   try {
     const base64 = file.buffer.toString("base64");
 
     const result = await client.files.upload({
       file: `data:${file.mimetype};base64,${base64}`,
       fileName: file.originalname,
-      folder: "/products",
+      folder,
     });
 
     return result;
