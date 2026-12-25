@@ -186,7 +186,7 @@ export const getOrderTracking = async (req, res) => {
     const sellerIds = order.products.map((p) => p.product?.seller).filter(Boolean);
     const shops = sellerIds.length
       ? await Seller.find({ user: { $in: sellerIds }, "location.coordinates.1": { $exists: true } })
-          .select("user shopName location")
+          .select("user shopName location phone")
           .lean()
       : [];
     // Orders can mix shops; track the first one that has a pinned location.
@@ -198,7 +198,7 @@ export const getOrderTracking = async (req, res) => {
     res.json({
       success: true,
       status: order.orderStatus,
-      store: shop ? { name: shop.shopName, lat, lng } : null,
+      store: shop ? { name: shop.shopName, lat, lng, phone: shop.phone || "" } : null,
       customer: dl?.lat != null && dl?.lng != null ? { lat: dl.lat, lng: dl.lng } : null,
       outForDeliverySince:
         [...order.timeline].reverse().find((t) => t.status === "out_for_delivery")?.time || null,

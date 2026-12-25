@@ -27,7 +27,7 @@ try {
   console.log("Before:", await countByCategory(), `(total ${await Product.countDocuments()})`);
 
   const products = buildProducts();
-
+  
   if (args.includes("--remove")) {
     const { deletedCount } = await Product.deleteMany({ "images.fileId": /^seed-catalog-/ });
     console.log(`Removed ${deletedCount} products`);

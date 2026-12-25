@@ -1,7 +1,9 @@
+import mongoose from "mongoose";
 import { Product } from "../model/productModel.js";
 import { User } from "../model/userModel.js";
 import { Review } from "../model/reviewModel.js";
 import { toCoordinates } from "./sellerController.js";
+import { Seller } from "../model/sellerModel.js";
 import { uploadFile, deleteFile } from "../utils/imagekit.js";
 
 // Sample high-quality seed products if database has no products yet
@@ -440,14 +442,30 @@ export async function deleteProduct(req, res) {
 export async function productDetail(req, res) {
   try {
     const { id } = req.params;
-    const details = await Product.findById(id).populate("seller", "name email phone");
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
+    const found = await Product.findById(id);
 
-    if (!details) {
+    if (!found) {
       return res.status(404).json({ success: false, message: "Product not found" });
     }
 
-    // Fetch real customer reviews
-    const reviews = await Review.find({ product: id }).sort({ createdAt: -1 }).limit(10);
+    // Public page: never expose who the seller is (name, email, phone, id). Buyers learn the shop
+    // only after they order from it, or by arriving through that shop's own store link.
+    const details = found.toObject();
+    details.seller = undefined;
+    details.isVerifiedMerchant = Boolean(
+      found.seller && (await Seller.exists({ user: found.seller, status: "approved" }))
+    );
+
+    // Fetch real customer reviews, and the star counts over all of them (not just the ones shown)
+    const [reviews, counts] = await Promise.all([
+      Review.find({ product: id }).sort({ createdAt: -1 }).limit(10),
+      Review.aggregate([{ $match: { product: found._id } }, { $group: { _id: "$rating", n: { $sum: 1 } } }]),
+    ]);
+    const ratingBreakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (const c of counts) if (ratingBreakdown[c._id] != null) ratingBreakdown[c._id] = c.n;
 
     return res.status(200).json({
       success: true,
@@ -455,6 +473,7 @@ export async function productDetail(req, res) {
       info: details,
       product: details,
       reviews,
+      ratingBreakdown,
     });
   } catch (err) {
     console.error("productDetail error:", err);
@@ -524,22 +543,24 @@ const distanceKmExpr = (lat, lng) => ({
   },
 });
 
-// Search results annotated with each shop's distance from the buyer.
+// Search results annotated with each shop's distance from the buyer. Only the distance is sent, never
+// the shop's name, label or coordinates. It is rounded UP to the next 0.5 km so that several searches from
+// different spots cannot be combined to pin down where a shop is.
 // Products whose shop has no saved location (or no shop at all) get no distance and sort last.
-async function searchWithDistance({ query, lat, lng, sort, skip, limit }) {
+async function searchWithDistance({ query, lat, lng, sort, skip, limit, maxKm }) {
   const sortStage =
     sort === "nearest"
       ? { _hasDistance: -1, distanceKm: 1, _id: 1 }
       : SORTS[sort] || { createdAt: -1, _id: 1 };
 
-  const pipeline = [
+  const withDistance = [
     { $match: query },
     {
       $lookup: {
         from: "sellers",
         localField: "seller",
         foreignField: "user",
-        pipeline: [{ $project: { shopName: 1, location: 1, locationLabel: 1 } }],
+        pipeline: [{ $project: { location: 1 } }],
         as: "_shop",
       },
     },
@@ -554,31 +575,27 @@ async function searchWithDistance({ query, lat, lng, sort, skip, limit }) {
     {
       $addFields: {
         distanceKm: {
-          $cond: [{ $eq: ["$_hasDistance", 1] }, distanceKmExpr(lat, lng), null],
-        },
-      },
-    },
-    { $sort: sortStage },
-    { $skip: skip },
-    { $limit: limit },
-    {
-      $addFields: {
-        shop: {
           $cond: [
-            { $ifNull: ["$_shop", false] },
-            { name: "$_shop.shopName", label: "$_shop.locationLabel" },
+            { $eq: ["$_hasDistance", 1] },
+            { $max: [0.5, { $divide: [{ $ceil: { $multiply: [distanceKmExpr(lat, lng), 2] } }, 2] }] },
             null,
           ],
         },
-        distanceKm: {
-          $cond: [{ $eq: ["$_hasDistance", 1] }, { $round: ["$distanceKm", 1] }, null],
-        },
       },
     },
-    { $project: { _shop: 0, _hasDistance: 0 } },
+    ...(maxKm ? [{ $match: { _hasDistance: 1, distanceKm: { $lte: maxKm } } }] : []),
   ];
 
-  return Product.aggregate(pipeline);
+  const [out] = await Product.aggregate([
+    ...withDistance,
+    {
+      $facet: {
+        items: [{ $sort: sortStage }, { $skip: skip }, { $limit: limit }, { $project: { _shop: 0, _hasDistance: 0, seller: 0 } }],
+        total: [{ $count: "n" }],
+      },
+    },
+  ]);
+  return { products: out?.items || [], total: out?.total?.[0]?.n || 0 };
 }
 
 export async function searchresult(req, res) {
@@ -591,23 +608,34 @@ export async function searchresult(req, res) {
     const regex = new RegExp(productname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
 
     const query = {
-      $or: [
-        { name: regex },
-        { description: regex },
-        { category: regex },
-        { brand: regex },
-      ],
+      $and: [{ $or: [{ name: regex }, { description: regex }, { category: regex }, { brand: regex }] }],
     };
+
+    // Optional filters (all validated; anything unexpected is ignored)
+    const { minPrice, maxPrice, inStock, cat, km } = req.query;
+    const price = {};
+    if (Number.isFinite(Number(minPrice)) && minPrice !== undefined && minPrice !== "") price.$gte = Number(minPrice);
+    if (Number.isFinite(Number(maxPrice)) && maxPrice !== undefined && maxPrice !== "") price.$lte = Number(maxPrice);
+    if (Object.keys(price).length) query.$and.push({ price });
+    if (inStock === "true") query.$and.push({ stock: { $gt: 0 } });
+    const cats = typeof cat === "string" ? cat.split(",").map((c) => c.trim()).filter(Boolean).slice(0, 10) : [];
+    if (cats.length) {
+      query.$and.push({ category: { $in: cats.map((c) => new RegExp(`^${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i")) } });
+    }
+    const maxKm = [2, 5, 10, 25].includes(Number(km)) ? Number(km) : 0;
 
     // Distance is opt-in: only computed when the buyer's coordinates are sent.
     const here = toCoordinates(req.query.lat, req.query.lng);
 
-    const [products, total] = await Promise.all([
-      here
-        ? searchWithDistance({ query, lat: here[1], lng: here[0], sort: req.query.sort, skip, limit })
-        : Product.find(query).sort(SORTS[req.query.sort] || { createdAt: -1, _id: 1 }).skip(skip).limit(limit).lean(),
-      Product.countDocuments(query),
-    ]);
+    let products, total;
+    if (here) {
+      ({ products, total } = await searchWithDistance({ query, lat: here[1], lng: here[0], sort: req.query.sort, skip, limit, maxKm }));
+    } else {
+      [products, total] = await Promise.all([
+        Product.find(query).sort(SORTS[req.query.sort] || { createdAt: -1, _id: 1 }).skip(skip).limit(limit).select("-seller").lean(),
+        Product.countDocuments(query),
+      ]);
+    }
 
     if (req.user?._id) {
       await User.findByIdAndUpdate(req.user._id, {
