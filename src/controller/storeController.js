@@ -1,3 +1,4 @@
+import { publicDesign } from "../utils/storeDesign.js";
 import { Seller } from "../model/sellerModel.js";
 import { Product } from "../model/productModel.js";
 import { uploadFile, deleteFile } from "../utils/imagekit.js";
@@ -165,6 +166,7 @@ export const getPublicStore = async (req, res) => {
         deliveryZones: seller.deliveryZones || "",
         whatsapp: seller.showWhatsapp === true ? whatsappDigits(seller.whatsapp || seller.phone) : null,
         productCount,
+        design: publicDesign(seller.design),
       },
     });
   } catch (err) {

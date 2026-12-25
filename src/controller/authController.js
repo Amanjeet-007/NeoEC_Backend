@@ -35,7 +35,8 @@ export const register = async (req, res) => {
       name: name.trim(),
       email: cleanEmail,
       password: hashedPassword,
-      role: role === "seller" ? "seller" : "user",
+      // Nobody becomes a seller (or admin) by asking at sign-up. Sellers apply on /request and an admin approves them.
+      role: "user",
     });
 
     const token = generateToken(user._id);

@@ -77,6 +77,30 @@ const sellerSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    // Admin review of the application (set when an admin approves or rejects it).
+    reviewNote: { type: String, default: "", maxlength: 500 },
+    reviewedAt: { type: Date },
+    // Per-store look. Empty = the default NEO design. Only ever written through utils/storeDesign.js (validated and scoped).
+    design: {
+      tokens: { type: mongoose.Schema.Types.Mixed, default: {} },
+      cssSource: { type: String, default: "" },
+      css: { type: String, default: "" },
+      version: { type: Number, default: 0 },
+      updatedAt: { type: Date },
+      history: {
+        type: [
+          {
+            tokens: { type: mongoose.Schema.Types.Mixed, default: {} },
+            cssSource: { type: String, default: "" },
+            css: { type: String, default: "" },
+            version: { type: Number, default: 0 },
+            at: { type: Date, default: Date.now },
+            note: { type: String, default: "" },
+          },
+        ],
+        default: [],
+      },
+    },
     rating: {
       type: Number,
       default: 4.9,

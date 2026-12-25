@@ -113,7 +113,8 @@ export const registerSeller = async (req, res) => {
       seller.category = category;
       seller.deliveryZones = deliveryZones;
       seller.deliveryAvailable = deliveryAvailable;
-      seller.status = "approved";
+      // An approved seller keeps editing their shop details; everyone else (new or rejected) waits for an admin.
+      if (seller.status !== "approved") seller.status = "pending";
       if (coordinates) {
         seller.location = { type: "Point", coordinates };
         seller.locationLabel = typeof locationLabel === "string" ? locationLabel.trim().slice(0, 200) : "";
@@ -130,7 +131,7 @@ export const registerSeller = async (req, res) => {
         category,
         deliveryZones,
         deliveryAvailable,
-        status: "approved",
+        status: "pending",
         ...(coordinates && {
           location: { type: "Point", coordinates },
           locationLabel: typeof locationLabel === "string" ? locationLabel.trim().slice(0, 200) : "",
@@ -144,10 +145,10 @@ export const registerSeller = async (req, res) => {
       await seller.save();
     }
 
-    // Upgrade user role to seller
+    // The seller role is only given when an admin approves the application (see adminController.setSellerStatus).
+    const approved = seller.status === "approved";
     const user = await User.findById(userId);
     if (user) {
-      user.role = "seller";
       user.phone = phone;
       if (!user.address?.line1) {
         user.address = {
@@ -164,13 +165,16 @@ export const registerSeller = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Congratulations! Your store is now active on the NEO Marketplace.",
+      message: approved
+        ? "Your shop details were updated."
+        : "Application received. We will review it and let you know once your shop is approved.",
+      pending: !approved,
       seller,
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: "seller",
+        role: user.role,
       },
     });
   } catch (err) {

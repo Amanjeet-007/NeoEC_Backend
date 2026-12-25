@@ -15,6 +15,11 @@ import {
   updateShopLocation,
 } from "../controller/sellerController.js";
 
+import {
+  getMyDesign, resetMyDesign, createRequest, getRequest, addMessage,
+  approveRequest, requestChanges, cancelRequest,
+} from "../controller/designController.js";
+
 const router = express.Router();
 
 // Register as a seller / upgrade account
@@ -33,5 +38,15 @@ router.delete("/store/logo", varify, isSeller, removeStoreLogo);
 // Shop location (owner only)
 router.get("/location", varify, isSeller, getShopLocation);
 router.put("/location", varify, isSeller, updateShopLocation);
+
+// Store design: request changes, chat with the NEO team, approve previews
+router.get("/design", varify, isSeller, getMyDesign);
+router.post("/design/reset", varify, isSeller, resetMyDesign);
+router.post("/design/requests", varify, isSeller, createRequest);
+router.get("/design/requests/:id", varify, isSeller, getRequest);
+router.post("/design/requests/:id/messages", varify, isSeller, addMessage);
+router.post("/design/requests/:id/approve", varify, isSeller, approveRequest);
+router.post("/design/requests/:id/changes", varify, isSeller, requestChanges);
+router.post("/design/requests/:id/cancel", varify, isSeller, cancelRequest);
 
 export default router;
